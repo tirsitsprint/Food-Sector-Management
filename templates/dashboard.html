@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge %}
+<div class="page-head">
+  <div><h1>Today</h1><p>{{ today.strftime('%A, %d %B %Y') }}</p></div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="{{ url_for('meals') }}#new">{{ icon('plus', 16) }}Add meal</a>
+    <a class="btn btn-ghost" href="{{ url_for('assignments') }}#new">{{ icon('plus', 16) }}Assign duty</a>
+    <a class="btn btn-primary" href="{{ url_for('ingredients') }}#new">{{ icon('plus', 16) }}Add stock</a>
+  </div>
+</div>
+
+<div class="stats">
+  {% for label, value, link, hint in [
+    ('Meals planned today', meals|length, url_for('meals'), 'of 3 meals'),
+    ('Low stock', low_stock, url_for('ingredients'), 'ingredients to restock'),
+    ('Reports to review', pending_reports, url_for('reports'), 'waiting for you'),
+    ('Supply requests', open_requests, url_for('reports', tab='requests'), 'waiting for a decision') ] %}
+  <a class="stat {{ 'is-alert' if value and label != 'Meals planned today' }}" href="{{ link }}">
+    <div class="label">{{ label }}</div><div class="num">{{ value }}</div><div class="hint">{{ hint }}</div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="grid-2">
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Today's meals</h2><a href="{{ url_for('meals') }}">Manage</a></div>
+      {% for t in ['Breakfast', 'Lunch', 'Dinner'] %}
+        {% set m = meals|selectattr('meal_type', 'equalto', t)|first %}
+        <div class="item">
+          <div class="slot">{{ t }}</div>
+          {% if m %}
+            <div class="item-main"><div class="item-title">{{ m.menu }}</div><div class="item-meta">{{ m.planned_time or 'No time set' }}</div></div>
+            <div class="item-side">{{ badge(m.status) }}</div>
+          {% else %}
+            <div class="item-main muted">Not planned yet</div>
+            <div class="item-side"><a class="btn btn-ghost btn-sm" href="{{ url_for('meals') }}#new">Plan {{ t|lower }}</a></div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Duty team today</h2><a href="{{ url_for('assignments') }}">Manage</a></div>
+      {% for a in assignments %}
+        <div class="item">
+          <div class="avatar">{{ a.member.full_name[:1]|upper }}</div>
+          <div class="item-main"><div class="item-title">{{ a.member.full_name }}</div>
+            <div class="item-meta">{{ a.responsibility }} · {{ a.meal_type }}</div></div>
+          <div class="item-side">{{ badge(a.status) }}</div>
+        </div>
+      {% else %}
+        <div class="empty"><b>No one is assigned today</b>Pick a member and give them a monitoring duty.
+          <div><a class="btn btn-primary btn-sm" href="{{ url_for('assignments') }}#new">Assign duty</a></div></div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Recent reports</h2><a href="{{ url_for('reports') }}">View all</a></div>
+    {% for r in recent_reports %}
+      <div class="item">
+        <div class="item-main"><div class="item-title">{{ r.title }}</div>
+          <div class="item-meta">{{ r.author.full_name }} · {{ r.category }}</div></div>
+        <div class="item-side">{{ badge(r.status) }}</div>
+      </div>
+    {% else %}
+      <div class="empty"><b>No reports yet</b>Reports from your members will show up here.</div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

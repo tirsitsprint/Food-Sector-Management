@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}
+{% block public %}
+{% from "_ui.html" import icon %}
+<div class="auth-card">
+  <div class="brand"><div class="brand-mark">{{ icon('leaf', 20) }}</div><div><b>Food Sector</b><small>AASTU Student Union</small></div></div>
+  <h1>Sign in</h1>
+  <p class="lead">Use the account the Food Sector President gave you.</p>
+  <form method="post">
+    <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="password">Password</label>
+      <div class="pw"><input id="password" type="password" name="password" autocomplete="current-password" required>
+        <button type="button" data-toggle-password>Show</button></div></div>
+    <button class="btn btn-primary">Sign in</button>
+  </form>
+</div>
+{% endblock %}

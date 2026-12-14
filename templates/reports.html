@@ -1,0 +1,164 @@
+{% extends "base.html" %}{% block title %}Reports & requests{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge, status_select, dialog_head %}
+{% set pres = current_user.role == 'president' %}
+<div class="page-head">
+  <div><h1>Reports &amp; requests</h1><p>{{ 'Problems from your members, supply requests, and your own notes.' if pres else 'What you reported and requested.' }}</p></div>
+  <div class="actions">
+    {% if pres %}<a class="btn btn-ghost" href="{{ url_for('export_reports') }}">{{ icon('download', 16) }}Export CSV</a>{% endif %}
+    <button class="btn btn-ghost" data-open="m-new-request">{{ icon('plus', 16) }}New request</button>
+    <button class="btn btn-primary" data-open="m-new">{{ icon('plus', 16) }}New report</button>
+  </div>
+</div>
+
+<div class="split {{ 'has-side' if pres }}">
+<div class="split-main">
+  <div class="tabs" data-tabs role="tablist">
+    <button type="button" class="tab {{ 'is-on' if tab == 'reports' }}" data-tab="reports" role="tab">Reports <span class="count">{{ reports|length }}</span></button>
+    <button type="button" class="tab {{ 'is-on' if tab == 'requests' }}" data-tab="requests" role="tab">Supply requests <span class="count">{{ requests|length }}</span></button>
+  </div>
+
+  <!-- Reports -->
+  <div data-pane="reports" {% if tab == 'requests' %}hidden{% endif %}>
+    <div class="toolbar" data-filter-group="#reports">
+      <div class="search">{{ icon('search', 16) }}<input data-search type="search" placeholder="Search reports" aria-label="Search reports"></div>
+      <div class="chips">
+        <button type="button" class="chip is-on" data-filter="all">All</button>
+        <button type="button" class="chip" data-filter="pending">Pending</button>
+        <button type="button" class="chip" data-filter="under-review">Under review</button>
+        <button type="button" class="chip" data-filter="resolved">Resolved</button>
+      </div>
+    </div>
+    <section class="panel" id="reports">
+      {% for r in reports %}
+      <article class="item" data-row data-tags="{{ r.status|lower|replace(' ', '-') }}" style="align-items:flex-start">
+        <div class="item-main">
+          <div class="item-title">{{ r.title }}</div>
+          <div class="item-meta">{{ r.report_date.strftime('%d %b %Y') }} · {{ r.category }}{% if pres %} · {{ r.author.full_name }}{% endif %}</div>
+          <p class="item-text">{{ r.details }}</p>
+          {% if r.ingredient_name %}
+          <div class="facts">
+            <span><b>Ingredient</b>{{ r.ingredient_name }}</span>
+            {% if r.expected_quantity is not none %}<span><b>Expected</b>{{ r.expected_quantity }}</span>{% endif %}
+            {% if r.available_quantity is not none %}<span><b>Available</b>{{ r.available_quantity }}</span>{% endif %}
+            {% if r.quality %}<span><b>Quality</b>{{ r.quality }}</span>{% endif %}
+          </div>
+          {% endif %}
+          {% if r.president_response %}<div class="response"><strong>Response:</strong> {{ r.president_response }}</div>{% endif %}
+        </div>
+        <div class="item-side" style="flex-direction:column;align-items:flex-end">
+          <div class="badges">{% if r.priority != 'Normal' %}{{ badge(r.priority) }}{% endif %}{{ badge(r.status) }}</div>
+          {% if pres %}<button class="btn btn-ghost btn-sm" data-open="m-review"
+            data-action="{{ url_for('review_report', report_id=r.id) }}" data-title="Review: {{ r.title }}"
+            data-values='{{ {"status": r.status, "response": r.president_response or ""}|tojson }}'>Review</button>{% endif %}
+        </div>
+      </article>
+      {% else %}
+      <div class="empty"><b>No reports yet</b>Report a shortage, a quality problem or a delay as soon as you notice it.
+        <div><button class="btn btn-primary" data-open="m-new">New report</button></div></div>
+      {% endfor %}
+      <div class="empty" data-no-results hidden><b>No matches</b>Try a different search or filter.</div>
+    </section>
+  </div>
+
+  <!-- Supply requests -->
+  <div data-pane="requests" {% if tab != 'requests' %}hidden{% endif %}>
+    <div class="toolbar" data-filter-group="#requests">
+      <div class="search">{{ icon('search', 16) }}<input data-search type="search" placeholder="Search requests" aria-label="Search requests"></div>
+      <div class="chips">
+        <button type="button" class="chip is-on" data-filter="all">All</button>
+        <button type="button" class="chip" data-filter="pending">Pending</button>
+        <button type="button" class="chip" data-filter="approved">Approved</button>
+        <button type="button" class="chip" data-filter="purchased">Purchased</button>
+      </div>
+    </div>
+    <section class="panel" id="requests">
+      {% for r in requests %}
+      <div class="item" data-row data-tags="{{ r.status|lower }}">
+        <div class="item-main">
+          <div class="item-title">{{ r.ingredient_name }} · {{ r.quantity|round(2) }} {{ r.unit }}</div>
+          <div class="item-meta">{{ r.requester.full_name }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.reason %} · {{ r.reason }}{% endif %}</div>
+        </div>
+        <div class="item-side">
+          {% if pres %}<form method="post" action="{{ url_for('request_status', req_id=r.id) }}">{{ status_select(r.status, ['Pending', 'Approved', 'Rejected', 'Purchased']) }}</form>
+          {% else %}{{ badge(r.status) }}{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="empty"><b>No requests yet</b>Running low on something? Send a request to the president.
+        <div><button class="btn btn-primary" data-open="m-new-request">New request</button></div></div>
+      {% endfor %}
+      <div class="empty" data-no-results hidden><b>No matches</b>Try a different search or filter.</div>
+    </section>
+  </div>
+</div>
+
+{% if pres %}
+<aside class="split-side">
+  <section class="panel">
+    <div class="panel-head"><h2>Sticky notes</h2><span class="count">{{ notes|rejectattr('done')|list|length }} open</span></div>
+    <form method="post" action="{{ url_for('add_note') }}" class="note-add">
+      <textarea name="content" rows="3" placeholder="Write a reminder for yourself…" aria-label="New note" required></textarea>
+      <button class="btn btn-primary btn-sm">{{ icon('plus', 16) }}Add note</button>
+    </form>
+    <div class="notes-body">
+      {% for n in notes %}
+      <div class="note {{ 'is-done' if n.done }}">
+        <p>{{ n.content }}</p>
+        <div class="note-foot">
+          <span>{{ n.created_at.strftime('%d %b') }}</span>
+          <span>
+            <form method="post" action="{{ url_for('toggle_note', note_id=n.id) }}"><button class="note-btn">{{ icon('check', 14) }}{{ 'Reopen' if n.done else 'Done' }}</button></form>
+            <form method="post" action="{{ url_for('delete_note', note_id=n.id) }}"><button class="note-btn" aria-label="Delete note">{{ icon('trash', 14) }}</button></form>
+          </span>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty" style="padding:24px 10px"><b>No notes yet</b>Jot down what you need to remember.</div>
+      {% endfor %}
+    </div>
+  </section>
+</aside>
+{% endif %}
+</div>
+
+<dialog class="modal" id="m-new"><form method="post" class="modal-form">
+  {{ dialog_head('New report') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="r-title">Title</label><input id="r-title" name="title" placeholder="e.g. Onions are spoiling" required></div>
+    <div class="field"><label for="r-cat">Category</label><select id="r-cat" name="category"><option>Ingredient quality</option><option>Shortage</option><option>Preparation</option><option>Distribution</option><option>Hygiene and safety</option><option>General</option></select></div>
+    <div class="field"><label for="r-pri">Priority</label><select id="r-pri" name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>
+    <div class="field full"><label for="r-details">What did you see?</label><textarea id="r-details" name="details" rows="4" required placeholder="Describe the problem or what you suggest."></textarea></div>
+    <details class="more full"><summary>Ingredient details (optional)</summary>
+      <div class="form-grid">
+        <div class="field"><label for="r-ing">Ingredient</label><input id="r-ing" name="ingredient_name"></div>
+        <div class="field"><label for="r-qual">Quality</label><select id="r-qual" name="quality"><option value="">Not applicable</option><option>Good</option><option>Acceptable</option><option>Poor</option></select></div>
+        <div class="field"><label for="r-exp">Expected quantity</label><input id="r-exp" name="expected_quantity" type="number" min="0" step="0.01"></div>
+        <div class="field"><label for="r-av">Available quantity</label><input id="r-av" name="available_quantity" type="number" min="0" step="0.01"></div>
+      </div></details>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Send report</button></footer>
+</form></dialog>
+
+<dialog class="modal" id="m-new-request"><form method="post" action="{{ url_for('purchase_requests') }}" class="modal-form">
+  {{ dialog_head('New supply request') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="q-name">Ingredient or supply</label><input id="q-name" name="ingredient_name" required></div>
+    <div class="field"><label for="q-qty">Quantity</label><input id="q-qty" name="quantity" type="number" min="0.01" step="0.01" required></div>
+    <div class="field"><label for="q-unit">Unit</label><select id="q-unit" name="unit"><option>kg</option><option>litre</option><option>piece</option><option>bag</option><option>box</option></select></div>
+    <div class="field full"><label for="q-reason">Reason (optional)</label><input id="q-reason" name="reason" placeholder="e.g. Only 2 kg left for tomorrow"></div>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Send request</button></footer>
+</form></dialog>
+
+{% if pres %}
+<dialog class="modal" id="m-review"><form method="post" class="modal-form">
+  {{ dialog_head('Review report') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="v-status">Status</label><select id="v-status" name="status"><option>Pending</option><option>Under review</option><option>Resolved</option><option>Rejected</option></select></div>
+    <div class="field full"><label for="v-resp">Response or action taken</label><textarea id="v-resp" name="response" rows="3" placeholder="Tell the member what you decided."></textarea></div>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save review</button></footer>
+</form></dialog>
+{% endif %}
+{% endblock %}

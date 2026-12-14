@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}{{ code }}{% endblock %}
+{% block public %}<div class="error-box"><div class="code">{{ code }}</div><h1>{{ message }}</h1>
+<a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a></div>{% endblock %}
+{% block content %}<div class="error-box" style="margin:10vh auto"><div class="code">{{ code }}</div><h1>{{ message }}</h1>
+<a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a></div>{% endblock %}

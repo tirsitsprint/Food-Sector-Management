@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% block title %}Meal schedule{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge, tone, dialog_head %}
+{% set pres = current_user.role == 'president' %}
+{% set last = days[-1] %}
+<div class="page-head">
+  <div><h1>Meal schedule</h1><p>{{ 'Click a cell to add a meal, or a meal to edit it.' if pres else 'Click a meal to see its details.' }}</p></div>
+  {% if pres %}<div class="actions"><button class="btn btn-primary" data-open="m-new">{{ icon('plus', 16) }}Add meal</button></div>{% endif %}
+</div>
+
+<div class="sched-bar">
+  <a class="icon-btn btn-ghost" style="border:1px solid var(--line)" href="{{ url_for('meals', week=prev_week) }}" aria-label="Previous week">{{ icon('left') }}</a>
+  <a class="icon-btn btn-ghost" style="border:1px solid var(--line)" href="{{ url_for('meals', week=next_week) }}" aria-label="Next week">{{ icon('right') }}</a>
+  <span class="range">{{ days[0].strftime('%d %b') }} – {{ last.strftime('%d %b %Y') }}</span>
+  {% if not is_this_week %}<a class="btn btn-ghost btn-sm" href="{{ url_for('meals') }}">This week</a>{% endif %}
+</div>
+
+<section class="panel"><div class="sched-wrap"><table class="sched">
+  <thead><tr><th class="rowhead">Meal</th>
+    {% for d in days %}<th class="day {{ 'is-today' if d == today }}"><b>{{ d.strftime('%a') }}</b><span>{{ d.strftime('%d %b') }}</span></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for t in ['Breakfast', 'Lunch', 'Dinner'] %}
+    <tr><th class="rowhead" scope="row">{{ t }}</th>
+    {% for d in days %}
+      {% set items = grid.get(d.isoformat() ~ '|' ~ t, []) %}
+      <td class="cell {{ 'is-today' if d == today }}">
+        {% for m in items %}
+        <button type="button" class="entry tone-{{ tone(m.status)|trim }}" data-open="{{ 'm-new' if pres else 'm-view' }}" data-mode="edit"
+          data-title="{{ t }} · {{ d.strftime('%a %d %b') }}"
+          {% if pres %}data-action="{{ url_for('meal_edit', meal_id=m.id) }}" data-delete="{{ url_for('meal_delete', meal_id=m.id) }}"{% endif %}
+          data-values='{{ {"meal_date": d.isoformat(), "meal_type": t, "menu": m.menu, "status": m.status, "notes": m.notes or "", "date_label": d.strftime("%A, %d %B %Y"), "tone": tone(m.status)|trim}|tojson }}'>
+          <b>{{ m.menu }}</b><small>{{ m.status }}</small>
+        </button>
+        {% else %}
+          {% if pres %}<button type="button" class="add-cell" aria-label="Add {{ t|lower }} on {{ d.strftime('%a %d %b') }}" data-open="m-new"
+            data-title="Add {{ t|lower }} · {{ d.strftime('%a %d %b') }}"
+            data-values='{{ {"meal_date": d.isoformat(), "meal_type": t, "menu": "", "status": "Planned", "notes": ""}|tojson }}'>{{ icon('plus', 18) }}</button>
+          {% else %}<span class="cell-empty">—</span>{% endif %}
+        {% endfor %}
+      </td>
+    {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div></section>
+
+<div class="legend">{{ badge('Planned') }}{{ badge('In preparation') }}{{ badge('Completed') }}{{ badge('Delayed') }}</div>
+
+{% if pres %}
+<dialog class="modal" id="m-new"><form method="post" class="modal-form">
+  {{ dialog_head('Add meal') }}
+  <div class="modal-body form-grid">
+    <div class="field"><label for="m-date">Date</label><input id="m-date" type="date" name="meal_date" value="{{ today }}" required></div>
+    <div class="field"><label for="m-type">Meal</label><select id="m-type" name="meal_type"><option>Breakfast</option><option selected>Lunch</option><option>Dinner</option></select></div>
+    <div class="field full"><label for="m-menu">Menu</label><input id="m-menu" name="menu" placeholder="e.g. Injera with shiro" required></div>
+    <div class="field full"><label for="m-status">Status</label><select id="m-status" name="status"><option>Planned</option><option>In preparation</option><option>Completed</option><option>Delayed</option></select></div>
+    <div class="field full"><label for="m-notes">Description (optional)</label><textarea id="m-notes" name="notes" rows="3" placeholder="Ingredients, special notes…"></textarea></div>
+  </div>
+  <footer class="modal-foot">
+    <button type="submit" class="btn btn-danger spacer" data-only="edit" data-delete-btn data-confirm-click="Remove this meal from the schedule?" formnovalidate hidden>{{ icon('trash', 16) }}Delete</button>
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save meal</button>
+  </footer>
+</form></dialog>
+{% else %}
+<dialog class="modal" id="m-view" data-focus="no"><form method="dialog" class="modal-form">
+  {{ dialog_head('Meal details') }}
+  <div class="modal-body"><dl class="facts-list">
+    <dt>Date</dt><dd data-fill="date_label"></dd>
+    <dt>Meal</dt><dd data-fill="meal_type"></dd>
+    <dt>Menu</dt><dd data-fill="menu"></dd>
+    <dt>Status</dt><dd><span data-badge="status"></span></dd>
+    <dt>Description</dt><dd data-fill="notes"></dd>
+  </dl></div>
+  <footer class="modal-foot"><button class="btn btn-primary">Close</button></footer>
+</form></dialog>
+{% endif %}
+{% endblock %}

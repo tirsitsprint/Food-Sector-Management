@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block title %}Members{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge, dialog_head %}
+<div class="page-head">
+  <div><h1>Members</h1><p>{{ members|length }} union member{{ '' if members|length == 1 else 's' }}</p></div>
+  <div class="actions"><button class="btn btn-primary" data-open="m-new">{{ icon('plus', 16) }}Add member</button></div>
+</div>
+
+<div class="toolbar" data-filter-group="#people">
+  <div class="search">{{ icon('search', 16) }}<input data-search type="search" placeholder="Search by name or username" aria-label="Search members"></div>
+</div>
+
+<section class="panel" id="people">
+  {% for m in members %}
+  <div class="item" data-row>
+    <div class="avatar">{{ m.full_name[:1]|upper }}</div>
+    <div class="item-main"><div class="item-title">{{ m.full_name }}</div><div class="item-meta">@{{ m.username }}</div></div>
+    <div class="item-side">
+      {{ badge('Active' if m.active else 'Disabled') }}
+      <form method="post" action="{{ url_for('toggle_member', user_id=m.id) }}"
+        {% if m.active %}data-confirm="Disable {{ m.full_name }}? They will no longer be able to sign in."{% endif %}>
+        <button class="btn btn-ghost btn-sm">{{ 'Disable' if m.active else 'Enable' }}</button></form>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty"><b>No members yet</b>Create an account for each union member who will help monitor.
+    <div><button class="btn btn-primary" data-open="m-new">Add member</button></div></div>
+  {% endfor %}
+  <div class="empty" data-no-results hidden><b>No matches</b>Try a different search.</div>
+</section>
+
+<dialog class="modal" id="m-new"><form method="post" class="modal-form">
+  {{ dialog_head('Add member') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="u-name">Full name</label><input id="u-name" name="full_name" required></div>
+    <div class="field"><label for="u-user">Username</label><input id="u-user" name="username" autocomplete="off" required></div>
+    <div class="field"><label for="u-pass">Temporary password</label><input id="u-pass" type="password" name="password" minlength="8" autocomplete="new-password" required>
+      <div class="hint">At least 8 characters.</div></div>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Create account</button></footer>
+</form></dialog>
+{% endblock %}

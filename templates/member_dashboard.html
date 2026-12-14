@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% block title %}My dashboard{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge %}
+{% set todays = assignments|selectattr('duty_date', 'equalto', today)|list %}
+{% set others = assignments|rejectattr('duty_date', 'equalto', today)|list %}
+<div class="page-head">
+  <div><h1>Hello, {{ current_user.full_name.split()[0] }}</h1><p>{{ today.strftime('%A, %d %B %Y') }}</p></div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="{{ url_for('reports', tab='requests') }}#new-request">{{ icon('plus', 16) }}Request supplies</a>
+    <a class="btn btn-primary" href="{{ url_for('reports') }}#new">{{ icon('plus', 16) }}New report</a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Your duties today</h2><a href="{{ url_for('assignments') }}">All assignments</a></div>
+      {% for a in todays %}
+        <div class="item">
+          <div class="item-main"><div class="item-title">{{ a.responsibility }}</div>
+            <div class="item-meta">{{ a.meal_type }}{% if a.notes %} · {{ a.notes }}{% endif %}</div></div>
+          <div class="item-side">
+            {% if a.status != 'Completed' %}
+              <form method="post" action="{{ url_for('complete_assignment', assignment_id=a.id) }}"><button class="btn btn-ok btn-sm">Mark complete</button></form>
+            {% else %}{{ badge('Completed') }}{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="empty"><b>Nothing assigned for today</b>Check below for upcoming or recent duties.</div>
+      {% endfor %}
+    </section>
+
+    {% if others %}
+    <section class="panel">
+      <div class="panel-head"><h2>Other duties</h2></div>
+      {% for a in others %}
+        <div class="item">
+          <div class="date-tile"><b>{{ a.duty_date.strftime('%d') }}</b><span>{{ a.duty_date.strftime('%b') }}</span></div>
+          <div class="item-main"><div class="item-title">{{ a.responsibility }}</div><div class="item-meta">{{ a.meal_type }}</div></div>
+          <div class="item-side">
+            {% if a.status != 'Completed' %}
+              <form method="post" action="{{ url_for('complete_assignment', assignment_id=a.id) }}"><button class="btn btn-ok btn-sm">Mark complete</button></form>
+            {% else %}{{ badge('Completed') }}{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Your recent reports</h2><a href="{{ url_for('reports') }}">View all</a></div>
+    {% for r in reports %}
+      <div class="item">
+        <div class="item-main"><div class="item-title">{{ r.title }}</div><div class="item-meta">{{ r.report_date.strftime('%d %b') }} · {{ r.category }}</div></div>
+        <div class="item-side">{{ badge(r.status) }}</div>
+      </div>
+    {% else %}
+      <div class="empty"><b>No reports yet</b>Submit a report after checking ingredients or a meal.
+        <div><a class="btn btn-primary btn-sm" href="{{ url_for('reports') }}#new">New report</a></div></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

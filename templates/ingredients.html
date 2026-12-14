@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% block title %}Ingredients{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge, dialog_head %}
+{% set pres = current_user.role == 'president' %}
+<div class="page-head">
+  <div><h1>Ingredients</h1><p>{{ ingredients|length }} in stock list</p></div>
+  {% if pres %}<div class="actions"><button class="btn btn-primary" data-open="m-new">{{ icon('plus', 16) }}Add stock</button></div>{% endif %}
+</div>
+
+<div class="toolbar" data-filter-group="#stock">
+  <div class="search">{{ icon('search', 16) }}<input data-search type="search" placeholder="Search ingredients" aria-label="Search ingredients"></div>
+  <div class="chips">
+    <button type="button" class="chip is-on" data-filter="all">All</button>
+    <button type="button" class="chip" data-filter="low">Low stock</button>
+    <button type="button" class="chip" data-filter="expired">Expired</button>
+  </div>
+</div>
+
+<section class="panel" id="stock">
+  {% if ingredients %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Ingredient</th><th>In stock</th><th>Quality</th><th>Minimum</th><th>Expires</th>{% if pres %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for i in ingredients %}
+      {% set low = i.quantity <= i.minimum_stock %}
+      {% set expired = i.expiry_date and i.expiry_date < today %}
+      <tr data-row data-tags="{{ 'low' if low }} {{ 'expired' if expired }}">
+        <td><strong>{{ i.name }}</strong>{% if i.notes %}<small>{{ i.notes }}</small>{% endif %}</td>
+        <td>{{ '%.2f'|format(i.quantity) }} {{ i.unit }} {% if low %}{{ badge('Low') }}{% endif %}</td>
+        <td>{{ badge(i.quality) }}</td>
+        <td>{{ i.minimum_stock }} {{ i.unit }}</td>
+        <td>{% if expired %}{{ badge('Expired') }}{% elif i.expiry_date %}{{ i.expiry_date.strftime('%d %b %Y') }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        {% if pres %}<td style="text-align:right"><button class="btn btn-ghost btn-sm" data-open="m-adjust"
+          data-action="{{ url_for('adjust_ingredient', item_id=i.id) }}" data-title="Adjust {{ i.name }}">Adjust</button></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="empty" data-no-results hidden><b>No matches</b>Try a different search or filter.</div></div>
+  {% else %}
+  <div class="empty"><b>No ingredients yet</b>Add the first delivery to start tracking stock.
+    {% if pres %}<div><button class="btn btn-primary" data-open="m-new">Add stock</button></div>{% endif %}</div>
+  {% endif %}
+</section>
+
+{% if pres %}
+<dialog class="modal" id="m-new"><form method="post" class="modal-form">
+  {{ dialog_head('Add stock') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="i-name">Ingredient name</label><input id="i-name" name="name" required>
+      <div class="hint">If it already exists, this quantity is added to the current stock.</div></div>
+    <div class="field"><label for="i-qty">Quantity</label><input id="i-qty" name="quantity" type="number" min="0.01" step="0.01" required></div>
+    <div class="field"><label for="i-unit">Unit</label><select id="i-unit" name="unit"><option>kg</option><option>litre</option><option>piece</option><option>bag</option><option>box</option></select></div>
+    <div class="field"><label for="i-q">Quality</label><select id="i-q" name="quality"><option>Good</option><option>Acceptable</option><option>Poor</option></select></div>
+    <div class="field"><label for="i-min">Low-stock level</label><input id="i-min" name="minimum_stock" type="number" min="0" step="0.01" value="0"></div>
+    <div class="field full"><label for="i-exp">Expiry date (optional)</label><input id="i-exp" name="expiry_date" type="date"></div>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save stock</button></footer>
+</form></dialog>
+
+<dialog class="modal" id="m-adjust"><form method="post" class="modal-form">
+  {{ dialog_head('Adjust stock') }}
+  <div class="modal-body">
+    <p class="modal-note">Type a positive number to add stock, or a negative number (like −5) to remove it.</p>
+    <div class="field"><label for="a-amt">Amount</label><input id="a-amt" name="amount" type="number" step="0.01" required></div>
+  </div>
+  <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Update stock</button></footer>
+</form></dialog>
+{% endif %}
+{% endblock %}

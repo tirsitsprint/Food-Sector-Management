@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% block title %}Assignments{% endblock %}
+{% block content %}
+{% from "_ui.html" import icon, badge, tone, dialog_head %}
+{% set pres = current_user.role == 'president' %}
+<div class="page-head">
+  <div><h1>Assignments</h1><p>{{ 'Click a cell to assign a duty, or a duty to edit it.' if pres else 'Click a duty to see its details.' }}</p></div>
+  {% if pres %}<div class="actions"><button class="btn btn-primary" data-open="m-new">{{ icon('plus', 16) }}Assign duty</button></div>{% endif %}
+</div>
+
+<div class="sched-bar">
+  <a class="icon-btn btn-ghost" style="border:1px solid var(--line)" href="{{ url_for('assignments', week=prev_week) }}" aria-label="Previous week">{{ icon('left') }}</a>
+  <a class="icon-btn btn-ghost" style="border:1px solid var(--line)" href="{{ url_for('assignments', week=next_week) }}" aria-label="Next week">{{ icon('right') }}</a>
+  <span class="range">{{ days[0].strftime('%d %b') }} – {{ days[-1].strftime('%d %b %Y') }}</span>
+  {% if not is_this_week %}<a class="btn btn-ghost btn-sm" href="{{ url_for('assignments') }}">This week</a>{% endif %}
+</div>
+
+{% if rows %}
+<section class="panel"><div class="sched-wrap"><table class="sched">
+  <thead><tr><th class="rowhead">Member</th>
+    {% for d in days %}<th class="day {{ 'is-today' if d == today }}"><b>{{ d.strftime('%a') }}</b><span>{{ d.strftime('%d %b') }}</span></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for u in rows %}
+    <tr><th class="rowhead" scope="row"><div class="person"><div class="avatar">{{ u.full_name[:1]|upper }}</div>
+      <div>{{ u.full_name }}{% if not u.active %}<small>Disabled</small>{% endif %}</div></div></th>
+    {% for d in days %}
+      {% set items = grid.get(u.id|string ~ '|' ~ d.isoformat(), []) %}
+      <td class="cell {{ 'is-today' if d == today }}">
+        {% for a in items %}
+        <button type="button" class="entry tone-{{ tone(a.status)|trim }}" data-open="{{ 'm-new' if pres else 'm-view' }}" data-mode="edit"
+          data-title="{{ u.full_name }} · {{ d.strftime('%a %d %b') }}"
+          {% if pres %}data-action="{{ url_for('assignment_edit', assignment_id=a.id) }}" data-delete="{{ url_for('assignment_delete', assignment_id=a.id) }}"
+          {% elif a.status != 'Completed' %}data-complete="{{ url_for('complete_assignment', assignment_id=a.id) }}"{% endif %}
+          data-values='{{ {"member_id": u.id|string, "duty_date": d.isoformat(), "meal_type": a.meal_type, "responsibility": a.responsibility, "notes": a.notes or "", "status": a.status, "member_name": u.full_name, "date_label": d.strftime("%A, %d %B %Y"), "tone": tone(a.status)|trim}|tojson }}'>
+          <b>{{ a.responsibility }}</b><small>{{ a.meal_type }}</small>
+        </button>
+        {% endfor %}
+        {% if pres and u.active %}
+          <button type="button" class="add-cell {{ 'is-small' if items }}" aria-label="Assign {{ u.full_name }} on {{ d.strftime('%a %d %b') }}" data-open="m-new"
+            data-title="Assign duty · {{ d.strftime('%a %d %b') }}"
+            data-values='{{ {"member_id": u.id|string, "duty_date": d.isoformat(), "meal_type": "All day", "responsibility": "", "notes": "", "status": "Assigned"}|tojson }}'>{{ icon('plus', 16) }}</button>
+        {% elif not items %}<span class="cell-empty">—</span>{% endif %}
+      </td>
+    {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div></section>
+<div class="legend">{{ badge('Assigned') }}{{ badge('Completed') }}</div>
+{% else %}
+<section class="panel"><div class="empty"><b>No members yet</b>Add union members first, then assign them duties here.
+  <div><a class="btn btn-primary" href="{{ url_for('members') }}#new">Add member</a></div></div></section>
+{% endif %}
+
+{% if pres %}
+<dialog class="modal" id="m-new"><form method="post" class="modal-form">
+  {{ dialog_head('Assign duty') }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="d-member">Member</label>
+      <select id="d-member" name="member_id" required>{% for m in active_members %}<option value="{{ m.id }}">{{ m.full_name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="d-date">Date</label><input id="d-date" type="date" name="duty_date" value="{{ today }}" required></div>
+    <div class="field"><label for="d-meal">Meal</label><select id="d-meal" name="meal_type"><option>All day</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option></select></div>
+    <div class="field full"><label for="d-resp">Duty</label><input id="d-resp" name="responsibility" placeholder="e.g. Check ingredient quality" required></div>
+    <div class="field full" data-only="edit" hidden><label for="d-status">Status</label><select id="d-status" name="status"><option>Assigned</option><option>Completed</option></select></div>
+    <div class="field full"><label for="d-notes">Description (optional)</label><textarea id="d-notes" name="notes" rows="3" placeholder="What should they look out for?"></textarea></div>
+  </div>
+  <footer class="modal-foot">
+    <button type="submit" class="btn btn-danger spacer" data-only="edit" data-delete-btn data-confirm-click="Remove this duty?" formnovalidate hidden>{{ icon('trash', 16) }}Delete</button>
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save duty</button>
+  </footer>
+</form></dialog>
+{% else %}
+<dialog class="modal" id="m-view" data-focus="no"><form method="post" class="modal-form">
+  {{ dialog_head('Duty details') }}
+  <div class="modal-body"><dl class="facts-list">
+    <dt>Date</dt><dd data-fill="date_label"></dd>
+    <dt>Meal</dt><dd data-fill="meal_type"></dd>
+    <dt>Duty</dt><dd data-fill="responsibility"></dd>
+    <dt>Status</dt><dd><span data-badge="status"></span></dd>
+    <dt>Description</dt><dd data-fill="notes"></dd>
+  </dl></div>
+  <footer class="modal-foot">
+    <button type="button" class="btn btn-ghost" data-close>Close</button>
+    <button type="submit" class="btn btn-ok" data-complete-btn hidden>Mark complete</button>
+  </footer>
+</form></dialog>
+{% endif %}
+{% endblock %}
